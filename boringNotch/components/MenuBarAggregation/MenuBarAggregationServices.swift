@@ -39,10 +39,11 @@ final class MenuBarExtrasProbe {
             let appElement = AXUIElementCreateApplication(app.processIdentifier)
             AXUIElementSetMessagingTimeout(appElement, messagingTimeout)
 
-            for candidate in extrasMenuBarItems(for: appElement) {
+            for (ordinal, candidate) in extrasMenuBarItems(for: appElement).enumerated() {
                 guard
                     let snapshot = snapshot(
                         for: candidate,
+                        ordinal: ordinal,
                         owner: app,
                         screens: menuBarScreens,
                         failures: &failures
@@ -83,18 +84,23 @@ final class MenuBarExtrasProbe {
 
     private func snapshot(
         for element: AXUIElement,
+        ordinal: Int,
         owner app: NSRunningApplication,
         screens: [NSScreen],
         failures: inout [String]
     ) -> MenuBarIconSnapshot? {
         let role = role(of: element)
         guard role == (kAXMenuBarItemRole as String) else { return nil }
-        guard let frame = frame(of: element), isLikelyStatusItemFrame(frame, screens: screens) else {
+        guard
+            let rawFrame = frame(of: element),
+            let frame = normalizedStatusItemFrame(rawFrame, screens: screens)
+        else {
             return nil
         }
 
         let actions = actionNames(of: element)
         let supportsAXPress = actions.contains(kAXPressAction as String)
+        let axIdentifier = normalizedTitle(stringAttribute(element, kAXIdentifierAttribute as CFString))
         let title = normalizedTitle(
             stringAttribute(element, kAXTitleAttribute as CFString)
                 ?? stringAttribute(element, kAXDescriptionAttribute as CFString)
@@ -107,8 +113,10 @@ final class MenuBarExtrasProbe {
         let stableID = Self.stableID(
             bundleID: app.bundleIdentifier,
             processID: app.processIdentifier,
+            axIdentifier: axIdentifier,
             title: title,
             role: role,
+            ordinal: ordinal,
             frame: frame
         )
         let frameFingerprint = Self.frameFingerprint(frame)
@@ -123,6 +131,7 @@ final class MenuBarExtrasProbe {
             stableID: stableID,
             bundleID: app.bundleIdentifier,
             processID: app.processIdentifier,
+            axIdentifier: axIdentifier,
             axTitle: title,
             role: role,
             lastKnownFrame: frame,
@@ -148,37 +157,44 @@ final class MenuBarExtrasProbe {
     }
 
     private func isLikelyStatusItemFrame(_ frame: CGRect, screens: [NSScreen]) -> Bool {
+        normalizedStatusItemFrame(frame, screens: screens) != nil
+    }
+
+    private func normalizedStatusItemFrame(_ frame: CGRect, screens: [NSScreen]) -> CGRect? {
         guard frame.width >= 4, frame.width <= 140, frame.height >= 4, frame.height <= 64 else {
-            return false
+            return nil
         }
 
-        let globalTopBandHeight = max(44, screens.map { $0.frame.maxY - $0.visibleFrame.maxY }.max() ?? 28)
-        let isNearGlobalTop = frame.minY >= -8 && frame.minY <= globalTopBandHeight
-
-        return screens.contains { screen in
+        for screen in screens {
             let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
             let topBandHeight = max(44, menuBarHeight + 14)
-            let horizontallyOnScreen = frame.maxX >= screen.frame.minX && frame.minX <= screen.frame.maxX
-
             let appKitTopBand = CGRect(
                 x: screen.frame.minX,
                 y: screen.frame.maxY - topBandHeight,
                 width: screen.frame.width,
                 height: topBandHeight
             )
-            let topOriginBand = CGRect(
-                x: screen.frame.minX,
-                y: screen.frame.minY,
+
+            let displayBounds = Self.displayBounds(for: screen) ?? screen.frame
+            let quartzTopBand = CGRect(
+                x: displayBounds.minX,
+                y: displayBounds.minY,
                 width: screen.frame.width,
                 height: topBandHeight
             )
+            let horizontallyOnQuartzScreen = frame.maxX >= displayBounds.minX && frame.minX <= displayBounds.maxX
+            let horizontallyOnAppKitScreen = frame.maxX >= screen.frame.minX && frame.minX <= screen.frame.maxX
 
-            return horizontallyOnScreen && (
-                appKitTopBand.intersects(frame)
-                    || topOriginBand.intersects(frame)
-                    || isNearGlobalTop
-            )
+            if horizontallyOnQuartzScreen && quartzTopBand.intersects(frame) {
+                return frame
+            }
+
+            if horizontallyOnAppKitScreen && appKitTopBand.intersects(frame) {
+                return Self.convertAppKitFrameToQuartz(frame, screen: screen, displayBounds: displayBounds)
+            }
         }
+
+        return nil
     }
 
     private func deduplicate(_ snapshots: [MenuBarIconSnapshot]) -> [MenuBarIconSnapshot] {
@@ -195,11 +211,31 @@ final class MenuBarExtrasProbe {
     static func stableID(
         bundleID: String?,
         processID: pid_t,
+        axIdentifier: String?,
+        title: String?,
+        role: String,
+        ordinal: Int,
+        frame: CGRect?
+    ) -> String {
+        let owner = bundleID ?? "pid-\(processID)"
+        let elementKey = axIdentifier?.isEmpty == false ? "axid-\(axIdentifier!)" : "slot-\(ordinal)"
+        return [
+            idComponent(owner),
+            idComponent(role),
+            idComponent(elementKey),
+            frameFingerprint(frame)
+        ]
+        .joined(separator: "|")
+    }
+
+    static func legacyStableID(
+        bundleID: String?,
+        processID: pid_t,
         title: String?,
         role: String,
         frame: CGRect?
     ) -> String {
-        return [
+        [
             bundleID ?? "pid-\(processID)",
             role,
             title?.isEmpty == false ? title! : "untitled",
@@ -212,6 +248,12 @@ final class MenuBarExtrasProbe {
     static func frameFingerprint(_ frame: CGRect?) -> String {
         guard let frame else { return "no-frame" }
         return "\(Int(frame.width.rounded()))x\(Int(frame.height.rounded()))"
+    }
+
+    private static func idComponent(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "|", with: "_")
+            .replacingOccurrences(of: " ", with: "_")
     }
 
     private func children(of element: AXUIElement) -> [AXUIElement] {
@@ -272,6 +314,26 @@ final class MenuBarExtrasProbe {
         let error = AXUIElementCopyAttributeValue(element, attribute, &value)
         guard error == .success else { return nil }
         return value as? T
+    }
+
+    private static func displayBounds(for screen: NSScreen) -> CGRect? {
+        guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+            return nil
+        }
+        return CGDisplayBounds(CGDirectDisplayID(number.uint32Value))
+    }
+
+    private static func convertAppKitFrameToQuartz(
+        _ frame: CGRect,
+        screen: NSScreen,
+        displayBounds: CGRect
+    ) -> CGRect {
+        CGRect(
+            x: displayBounds.minX + (frame.minX - screen.frame.minX),
+            y: displayBounds.minY + (screen.frame.maxY - frame.maxY),
+            width: frame.width,
+            height: frame.height
+        )
     }
 }
 

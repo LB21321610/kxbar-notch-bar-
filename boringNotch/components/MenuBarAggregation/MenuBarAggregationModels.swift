@@ -113,6 +113,7 @@ struct MenuBarIconIdentity: Codable, Hashable {
     var stableID: String
     var bundleID: String?
     var processID: Int32?
+    var axIdentifier: String?
     var axTitle: String?
     var role: String
     var lastKnownFrame: CGRect?

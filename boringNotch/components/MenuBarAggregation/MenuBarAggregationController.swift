@@ -25,7 +25,8 @@ final class MenuBarAggregationController: ObservableObject {
     private let captureService = MenuBarIconCaptureService()
     private let interactionProxy = MenuBarInteractionProxy()
     private var cache = ProbeCache()
-    private var refreshTask: Task<Void, Never>?
+    private var refreshTask: Task<(report: ProbeReport, cache: ProbeCache), Never>?
+    private var refreshGeneration = 0
     private var timer: Timer?
 
     private init() {
@@ -77,7 +78,7 @@ final class MenuBarAggregationController: ObservableObject {
 
     func startMonitoring() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard self?.resolvedMode != .off else { return }
                 await self?.refresh()
@@ -86,14 +87,17 @@ final class MenuBarAggregationController: ObservableObject {
     }
 
     func refresh() async {
+        refreshGeneration += 1
+        let generation = refreshGeneration
         refreshTask?.cancel()
         let task = Task.detached(priority: .utility) { [probe] in
             probe.scan()
         }
-        refreshTask = Task { }
+        refreshTask = task
         isRefreshing = true
 
         let result = await task.value
+        guard generation == refreshGeneration else { return }
         accessibilityTrusted = AXIsProcessTrusted()
         screenCaptureTrusted = CGPreflightScreenCaptureAccess()
         lastReport = result.report
@@ -101,7 +105,7 @@ final class MenuBarAggregationController: ObservableObject {
         icons = mergeRules(with: result.report.icons)
         isRefreshing = false
 
-        await refreshThumbnails(for: result.report.icons)
+        await refreshThumbnails(for: result.report.icons, generation: generation)
     }
 
     func requestAccessibilityPermission() {
@@ -186,19 +190,32 @@ final class MenuBarAggregationController: ObservableObject {
     private func mergeRules(with snapshots: [MenuBarIconSnapshot]) -> [ManagedMenuBarIcon] {
         var rules = Defaults[.menuBarIconRules]
         var changed = false
+        var claimedRuleIndexes: Set<Int> = []
+        var rulesBySnapshotID: [String: MenuBarIconRule] = [:]
 
-        for snapshot in snapshots where !rules.contains(where: { $0.id == snapshot.id }) {
-            rules.append(.defaultRule(for: snapshot, order: rules.count))
-            changed = true
+        for snapshot in snapshots {
+            if let index = matchingRuleIndex(for: snapshot, in: rules, claimedRuleIndexes: claimedRuleIndexes) {
+                claimedRuleIndexes.insert(index)
+                if rules[index].identity != snapshot.identity {
+                    rules[index].identity = snapshot.identity
+                    changed = true
+                }
+                rulesBySnapshotID[snapshot.id] = rules[index]
+            } else {
+                let rule = MenuBarIconRule.defaultRule(for: snapshot, order: rules.count)
+                rules.append(rule)
+                claimedRuleIndexes.insert(rules.count - 1)
+                rulesBySnapshotID[snapshot.id] = rule
+                changed = true
+            }
         }
 
         if changed {
             Defaults[.menuBarIconRules] = rules
         }
 
-        let rulesByID = Dictionary(uniqueKeysWithValues: rules.map { ($0.id, $0) })
         return snapshots.compactMap { snapshot in
-            let rule = rulesByID[snapshot.id]
+            let rule = rulesBySnapshotID[snapshot.id]
             guard rule?.enabled ?? true else { return nil }
             return ManagedMenuBarIcon(
                 snapshot: snapshot,
@@ -209,8 +226,40 @@ final class MenuBarAggregationController: ObservableObject {
         .sorted { $0.preferredOrder < $1.preferredOrder }
     }
 
-    private func refreshThumbnails(for snapshots: [MenuBarIconSnapshot]) async {
+    private func matchingRuleIndex(
+        for snapshot: MenuBarIconSnapshot,
+        in rules: [MenuBarIconRule],
+        claimedRuleIndexes: Set<Int>
+    ) -> Int? {
+        if let exact = rules.indices.first(where: { !claimedRuleIndexes.contains($0) && rules[$0].id == snapshot.id }) {
+            return exact
+        }
+
+        let legacyID = MenuBarExtrasProbe.legacyStableID(
+            bundleID: snapshot.identity.bundleID,
+            processID: pid_t(snapshot.identity.processID ?? 0),
+            title: snapshot.identity.axTitle,
+            role: snapshot.identity.role,
+            frame: snapshot.identity.lastKnownFrame
+        )
+        if let legacy = rules.indices.first(where: { !claimedRuleIndexes.contains($0) && rules[$0].id == legacyID }) {
+            return legacy
+        }
+
+        let compatible = rules.indices.filter { index in
+            let identity = rules[index].identity
+            return !claimedRuleIndexes.contains(index)
+                && identity.bundleID == snapshot.identity.bundleID
+                && identity.role == snapshot.identity.role
+                && identity.frameFingerprint == snapshot.identity.frameFingerprint
+        }
+        return compatible.count == 1 ? compatible[0] : nil
+    }
+
+    private func refreshThumbnails(for snapshots: [MenuBarIconSnapshot], generation: Int) async {
+        guard generation == refreshGeneration else { return }
         guard CGPreflightScreenCaptureAccess() else {
+            guard generation == refreshGeneration else { return }
             screenCaptureTrusted = false
             thumbnails.removeAll()
             return
@@ -227,6 +276,7 @@ final class MenuBarAggregationController: ObservableObject {
             return images
         }.value
 
+        guard generation == refreshGeneration else { return }
         thumbnails = captured
     }
 

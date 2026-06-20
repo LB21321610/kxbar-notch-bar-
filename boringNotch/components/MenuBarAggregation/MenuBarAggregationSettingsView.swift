@@ -396,6 +396,11 @@ private struct MenuBarIconRuleRow: View {
             }
         }
         .padding(.vertical, 6)
+        .onChange(of: icon.placement) {
+            placement = icon.placement
+            let seconds = Defaults[.menuBarIconRules].first(where: { $0.id == icon.id })?.temporaryRevealDelay
+            rehideDelay = Self.delay(for: seconds)
+        }
     }
 
     private static func delay(for seconds: TimeInterval?) -> MenuBarRehideDelay {
