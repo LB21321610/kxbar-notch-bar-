@@ -51,6 +51,9 @@ struct SettingsView: View {
                 NavigationLink(value: "Shelf") {
                     Label("Shelf", systemImage: "books.vertical")
                 }
+                NavigationLink(value: "MenuBar") {
+                    Label(MenuBarAggregationCopy.text(.menuBar), systemImage: "menubar.rectangle")
+                }
                 NavigationLink(value: "Shortcuts") {
                     Label("Shortcuts", systemImage: "keyboard")
                 }
@@ -85,6 +88,8 @@ struct SettingsView: View {
                     Charge()
                 case "Shelf":
                     Shelf()
+                case "MenuBar":
+                    MenuBarAggregationSettingsView()
                 case "Shortcuts":
                     Shortcuts()
                 case "Extensions":

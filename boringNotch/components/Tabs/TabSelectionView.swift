@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import Defaults
 
 struct TabModel: Identifiable {
     let id = UUID()
@@ -14,14 +15,27 @@ struct TabModel: Identifiable {
     let view: NotchViews
 }
 
-let tabs = [
-    TabModel(label: "Home", icon: "house.fill", view: .home),
-    TabModel(label: "Shelf", icon: "tray.fill", view: .shelf)
-]
-
 struct TabSelectionView: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared
+    @Default(.menuBarAggregationEnabled) private var menuBarAggregationEnabled
+    @Default(.menuBarAggregationShowTab) private var menuBarAggregationShowTab
+    @Default(.menuBarAggregationMode) private var menuBarAggregationMode
+    @Default(.menuBarTriggerIconStyle) private var menuBarTriggerIconStyle
     @Namespace var animation
+
+    private var tabs: [TabModel] {
+        var items = [
+            TabModel(label: "Home", icon: "house.fill", view: .home),
+            TabModel(label: "Shelf", icon: "tray.fill", view: .shelf)
+        ]
+
+        if menuBarAggregationEnabled && menuBarAggregationShowTab && menuBarAggregationMode != .off {
+            items.append(TabModel(label: MenuBarAggregationCopy.text(.menuBar), icon: menuBarTriggerIconStyle.symbolName, view: .menuBar))
+        }
+
+        return items
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             ForEach(tabs) { tab in

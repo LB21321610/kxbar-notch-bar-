@@ -25,9 +25,11 @@ Carthage/Build/
 
 # Derived data
 DerivedData/
+.derived*/
 
 # Build output
 build/
+dist/
 *.app
 *.dSYM
 
@@ -52,4 +54,3 @@ build/
 *.ipa
 *.xcarchive
 *.dSYM
-

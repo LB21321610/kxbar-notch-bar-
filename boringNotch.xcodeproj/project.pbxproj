@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C0DE000000000000000011 /* MenuBarAggregationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000001 /* MenuBarAggregationModels.swift */; };
+		C0DE000000000000000012 /* MenuBarAggregationServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000002 /* MenuBarAggregationServices.swift */; };
+		C0DE000000000000000013 /* MenuBarAggregationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000003 /* MenuBarAggregationController.swift */; };
+		C0DE000000000000000014 /* MenuBarAggregationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000004 /* MenuBarAggregationView.swift */; };
+		C0DE000000000000000015 /* MenuBarAggregationSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000005 /* MenuBarAggregationSettingsView.swift */; };
 		1100290C2E847E2800035A57 /* NSItemProvider+LoadHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1100290B2E847E2800035A57 /* NSItemProvider+LoadHelpers.swift */; };
 		110029272E84FD4C00035A57 /* TemporaryFileStorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110029262E84FD4C00035A57 /* TemporaryFileStorageService.swift */; };
 		1100292A2E8691B400035A57 /* FileShareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110029292E8691B400035A57 /* FileShareView.swift */; };
@@ -181,6 +186,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C0DE000000000000000001 /* MenuBarAggregationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarAggregationModels.swift; sourceTree = "<group>"; };
+		C0DE000000000000000002 /* MenuBarAggregationServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarAggregationServices.swift; sourceTree = "<group>"; };
+		C0DE000000000000000003 /* MenuBarAggregationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarAggregationController.swift; sourceTree = "<group>"; };
+		C0DE000000000000000004 /* MenuBarAggregationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarAggregationView.swift; sourceTree = "<group>"; };
+		C0DE000000000000000005 /* MenuBarAggregationSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarAggregationSettingsView.swift; sourceTree = "<group>"; };
 		1100290B2E847E2800035A57 /* NSItemProvider+LoadHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSItemProvider+LoadHelpers.swift"; sourceTree = "<group>"; };
 		110029262E84FD4C00035A57 /* TemporaryFileStorageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemporaryFileStorageService.swift; sourceTree = "<group>"; };
 		110029292E8691B400035A57 /* FileShareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileShareView.swift; sourceTree = "<group>"; };
@@ -490,6 +500,7 @@
 				B1C448992C97375A001F0858 /* Tips */,
 				14C08BB72C8DE49E000F8AA0 /* Calendar */,
 				9A987A042C73CA66005CA465 /* Shelf */,
+				C0DE000000000000000020 /* MenuBarAggregation */,
 				149E0B982C737D26006418B1 /* Webcam */,
 				B18654312C6F45AE000B926A /* Live activities */,
 				B18654302C6F4590000B926A /* Settings */,
@@ -656,6 +667,18 @@
 				1113ABC42E80E27000EC13B2 /* Views */,
 			);
 			path = Shelf;
+			sourceTree = "<group>";
+		};
+		C0DE000000000000000020 /* MenuBarAggregation */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE000000000000000001 /* MenuBarAggregationModels.swift */,
+				C0DE000000000000000002 /* MenuBarAggregationServices.swift */,
+				C0DE000000000000000003 /* MenuBarAggregationController.swift */,
+				C0DE000000000000000004 /* MenuBarAggregationView.swift */,
+				C0DE000000000000000005 /* MenuBarAggregationSettingsView.swift */,
+			);
+			path = MenuBarAggregation;
 			sourceTree = "<group>";
 		};
 		B141C23B2CA5F50900AC8CC8 /* Onboarding */ = {
@@ -905,6 +928,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0DE000000000000000011 /* MenuBarAggregationModels.swift in Sources */,
+				C0DE000000000000000012 /* MenuBarAggregationServices.swift in Sources */,
+				C0DE000000000000000013 /* MenuBarAggregationController.swift in Sources */,
+				C0DE000000000000000014 /* MenuBarAggregationView.swift in Sources */,
+				C0DE000000000000000015 /* MenuBarAggregationSettingsView.swift in Sources */,
 				115C12EC2ED3D003009754CA /* OpenNotchHUD.swift in Sources */,
 				14C08BB92C8DE4B1000F8AA0 /* BoringCalendar.swift in Sources */,
 				5955950D2E900ED800C66711 /* ApplicationRelauncher.swift in Sources */,
@@ -1234,7 +1262,7 @@
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = boringNotch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = TheBoringNotch;
+				INFOPLIST_KEY_CFBundleDisplayName = "boringNotch KXBar";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSBackgroundOnly = NO;
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -1287,7 +1315,7 @@
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = boringNotch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = TheBoringNotch;
+				INFOPLIST_KEY_CFBundleDisplayName = "boringNotch KXBar";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSBackgroundOnly = NO;
 				INFOPLIST_KEY_LSUIElement = YES;
